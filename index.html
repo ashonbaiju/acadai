@@ -1,0 +1,2058 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BCA Smart Attendance & Predictor Dashboard</title>
+  <meta name="description" content="A state-of-the-art attendance marking and internal marks predictive analytics dashboard for the BCA department.">
+  
+  <!-- PWA Support -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BCASmart">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="manifest" href="./manifest.json">
+  
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS Play CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Tailwind Configuration -->
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            gray: {
+              850: '#181e2e',
+              900: '#0f172a',
+              950: '#030712',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Premium custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #030712;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1f2937;
+      border-radius: 99px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #374151;
+    }
+
+    /* Blurring and glow animations */
+    .glass-card {
+      background: rgba(15, 23, 42, 0.4);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    
+    .glow-cyan::after {
+      content: '';
+      position: absolute;
+      width: 150px;
+      height: 150px;
+      background: rgba(6, 182, 212, 0.15);
+      filter: blur(80px);
+      top: -50px;
+      right: -50px;
+      border-radius: 99px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Slider styling overrides */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #1f2937;
+      height: 6px;
+      border-radius: 99px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #06b6d4;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.5);
+      transition: all 0.2s ease-in-out;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+  </style>
+</head>
+<body class="bg-gray-950 text-slate-100 min-h-screen flex font-sans selection:bg-cyan-500 selection:text-black antialiased overflow-hidden">
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast" class="fixed top-6 right-6 z-50 px-6 py-4 rounded-2xl shadow-2xl border transition-all duration-300 transform translate-y-[-100px] opacity-0 flex items-center gap-3 backdrop-blur-xl bg-emerald-950/80 border-emerald-800 text-emerald-300">
+    <div id="toastDot" class="w-3 h-3 rounded-full bg-emerald-500 animate-ping"></div>
+    <span id="toastMsg" class="font-semibold">Operation Completed Successfully</span>
+  </div>
+
+  <!-- LOGIN VIEW Overlay -->
+  <div id="loginView" class="w-full min-h-screen flex items-center justify-center p-4 relative overflow-hidden bg-gray-950">
+    <!-- Glowing background decorative blobs -->
+    <div class="absolute top-1/4 left-1/4 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl animate-pulse"></div>
+    <div class="absolute bottom-1/4 right-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl animate-pulse"></div>
+
+    <div class="glass-card rounded-3xl p-8 max-w-md w-full border border-gray-800/80 shadow-2xl relative z-10 space-y-6">
+      <div class="text-center space-y-2">
+        <div class="mx-auto h-12 w-12 rounded-2xl bg-gradient-to-tr from-cyan-600 to-emerald-400 flex items-center justify-center font-extrabold text-black shadow-lg shadow-cyan-500/20 text-xl animate-bounce">
+          BCA
+        </div>
+        <h2 class="text-2xl font-extrabold tracking-tight text-white">BCA Smart Portal</h2>
+        <p class="text-slate-400 text-xs font-semibold">Select your role and authenticate to enter</p>
+      </div>
+
+      <!-- Role Tabs Switcher -->
+      <div class="flex bg-gray-950 p-1 rounded-2xl border border-gray-900">
+        <button type="button" onclick="setLoginRole('student')" id="loginTab-student" class="flex-1 py-2.5 rounded-xl font-bold text-xs transition-all text-cyan-400 bg-gray-900 border border-gray-800/50 shadow">
+          👨‍🎓 Student
+        </button>
+        <button type="button" onclick="setLoginRole('faculty')" id="loginTab-faculty" class="flex-1 py-2.5 rounded-xl font-bold text-xs transition-all text-slate-400 hover:text-white">
+          👩‍🏫 Faculty
+        </button>
+        <button type="button" onclick="setLoginRole('admin')" id="loginTab-admin" class="flex-1 py-2.5 rounded-xl font-bold text-xs transition-all text-slate-400 hover:text-white">
+          🛠️ Admin
+        </button>
+      </div>
+
+      <!-- STUDENT Form -->
+      <form id="loginForm-student" onsubmit="attemptLogin('student', event)" class="space-y-4">
+        <div>
+          <label class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Student Roll ID</label>
+          <input id="login-student-id" type="text" required placeholder="BCA-2026-005" class="w-full bg-gray-950 border border-slate-800 rounded-xl p-3 outline-none mt-1.5 focus:border-cyan-500 font-mono text-white text-sm">
+          <div class="bg-slate-900/60 border border-slate-850 p-3 rounded-xl mt-3 space-y-1.5">
+            <p class="text-[9px] uppercase font-extrabold tracking-wider text-slate-500">💡 Quick Seed Demo Accounts</p>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="text-[9px] px-2 py-0.5 rounded bg-gray-950 hover:bg-slate-800 border border-slate-800 text-cyan-400 font-mono cursor-pointer hover:border-cyan-500 transition-colors" onclick="document.getElementById('login-student-id').value='BCA-2026-005'">BCA-2026-005 (Alen)</span>
+              <span class="text-[9px] px-2 py-0.5 rounded bg-gray-950 hover:bg-slate-800 border border-slate-800 text-cyan-400 font-mono cursor-pointer hover:border-cyan-500 transition-colors" onclick="document.getElementById('login-student-id').value='BCA-2026-001'">BCA-2026-001 (Midhun)</span>
+              <span class="text-[9px] px-2 py-0.5 rounded bg-gray-950 hover:bg-slate-800 border border-slate-800 text-cyan-400 font-mono cursor-pointer hover:border-cyan-500 transition-colors" onclick="document.getElementById('login-student-id').value='BCA-2026-011'">BCA-2026-011 (Abhiram)</span>
+            </div>
+          </div>
+        </div>
+        <button type="submit" class="w-full py-3.5 bg-cyan-500 hover:bg-cyan-400 text-black font-extrabold uppercase tracking-wider rounded-xl shadow-lg shadow-cyan-500/25 transition-all active:scale-[0.97]">
+          Access My Workspace
+        </button>
+      </form>
+
+      <!-- FACULTY Form -->
+      <form id="loginForm-faculty" onsubmit="attemptLogin('faculty', event)" class="space-y-4 hidden">
+        <div>
+          <label class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Faculty Username</label>
+          <input id="login-faculty-user" type="text" required placeholder="faculty" class="w-full bg-gray-950 border border-slate-800 rounded-xl p-3 outline-none mt-1.5 focus:border-cyan-500 text-white text-sm">
+        </div>
+        <div>
+          <label class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Password</label>
+          <input id="login-faculty-pass" type="password" required placeholder="••••••••" class="w-full bg-gray-950 border border-slate-800 rounded-xl p-3 outline-none mt-1.5 focus:border-cyan-500 text-white text-sm">
+          <p class="text-[10px] text-slate-500 mt-1.5 leading-normal">
+            💡 Demo credentials: <span class="text-slate-400 font-bold">faculty</span> / <span class="text-slate-400 font-bold">faculty123</span>
+          </p>
+        </div>
+        <button type="submit" class="w-full py-3.5 bg-cyan-500 hover:bg-cyan-400 text-black font-extrabold uppercase tracking-wider rounded-xl shadow-lg shadow-cyan-500/25 transition-all active:scale-[0.97]">
+          Faculty Portal Sign-in
+        </button>
+      </form>
+
+      <!-- ADMIN Form -->
+      <form id="loginForm-admin" onsubmit="attemptLogin('admin', event)" class="space-y-4 hidden">
+        <div>
+          <label class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Admin Username</label>
+          <input id="login-admin-user" type="text" required placeholder="admin" class="w-full bg-gray-950 border border-slate-800 rounded-xl p-3 outline-none mt-1.5 focus:border-cyan-500 text-white text-sm">
+        </div>
+        <div>
+          <label class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Password</label>
+          <input id="login-admin-pass" type="password" required placeholder="••••••••" class="w-full bg-gray-950 border border-slate-800 rounded-xl p-3 outline-none mt-1.5 focus:border-cyan-500 text-white text-sm">
+          <p class="text-[10px] text-slate-500 mt-1.5 leading-normal">
+            💡 Demo credentials: <span class="text-slate-400 font-bold">admin</span> / <span class="text-slate-400 font-bold">admin123</span>
+          </p>
+        </div>
+        <button type="submit" class="w-full py-3.5 bg-cyan-500 hover:bg-cyan-400 text-black font-extrabold uppercase tracking-wider rounded-xl shadow-lg shadow-cyan-500/25 transition-all active:scale-[0.97]">
+          Admin Portal Sign-in
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE CONTAINER -->
+  <div id="mainWorkspace" class="w-full min-h-screen flex overflow-hidden hidden">
+    <!-- SIDEBAR -->
+    <aside class="w-72 bg-gray-900/40 backdrop-blur-md border-r border-gray-800/80 p-6 hidden md:flex flex-col justify-between h-screen shrink-0">
+      <div>
+      <div class="flex items-center gap-3 mb-10">
+        <div class="h-10 w-10 rounded-2xl bg-gradient-to-tr from-cyan-600 to-emerald-400 flex items-center justify-center font-extrabold text-black shadow-lg shadow-cyan-500/20">
+          BCA
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold tracking-tight text-white leading-none">Smart Attendance</h1>
+          <p class="text-[10px] uppercase font-bold tracking-wider text-gray-500 mt-1">BCA Dept. Engine</p>
+          <div id="dbStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950 border border-slate-900 text-[9px] font-bold mt-2.5 transition-all text-slate-400 select-none">
+            <div class="w-1.5 h-1.5 rounded-full bg-slate-500 animate-pulse"></div> Checking Database
+          </div>
+        </div>
+      </div>
+
+      <nav class="space-y-1">
+        <button id="navBtn-Dashboard" onclick="switchTab('Dashboard')" class="nav-btn w-full text-left transition-all duration-255 rounded-2xl px-5 py-3.5 flex items-center gap-4 font-semibold text-cyan-400 bg-gradient-to-r from-cyan-500/10 to-transparent border-l-4 border-cyan-400 shadow-md shadow-cyan-500/5">
+          <span class="text-lg">📊</span> Dashboard
+        </button>
+        <button id="navBtn-Attendance" onclick="switchTab('Attendance')" class="nav-btn w-full text-left transition-all duration-255 rounded-2xl px-5 py-3.5 flex items-center gap-4 font-semibold text-gray-400 hover:text-white hover:bg-gray-800/40">
+          <span class="text-lg">📅</span> Attendance
+        </button>
+        <button id="navBtn-Students" onclick="switchTab('Students')" class="nav-btn w-full text-left transition-all duration-255 rounded-2xl px-5 py-3.5 flex items-center gap-4 font-semibold text-gray-400 hover:text-white hover:bg-gray-800/40">
+          <span class="text-lg">👥</span> Students
+        </button>
+        <button id="navBtn-Subjects" onclick="switchTab('Subjects')" class="nav-btn w-full text-left transition-all duration-255 rounded-2xl px-5 py-3.5 flex items-center gap-4 font-semibold text-gray-400 hover:text-white hover:bg-gray-800/40">
+          <span class="text-lg">📚</span> Subjects
+        </button>
+        <button id="navBtn-Analytics" onclick="switchTab('Analytics')" class="nav-btn w-full text-left transition-all duration-255 rounded-2xl px-5 py-3.5 flex items-center gap-4 font-semibold text-gray-400 hover:text-white hover:bg-gray-800/40">
+          <span class="text-lg">📈</span> Analytics
+        </button>
+      </nav>
+    </div>
+
+    <!-- PWA Install Banner Card -->
+    <div id="pwaInstallCard" class="hidden p-4 bg-gradient-to-tr from-cyan-950/40 to-slate-900/60 border border-cyan-800/40 rounded-3xl mb-4 relative overflow-hidden group">
+      <div class="absolute top-0 right-0 w-16 h-16 bg-cyan-500/10 rounded-full blur-xl group-hover:bg-cyan-500/20 transition-all"></div>
+      <h5 class="text-xs font-bold text-white flex items-center gap-1.5">
+        <span>📲</span> Run as Native App
+      </h5>
+      <p class="text-[10px] text-gray-400 mt-1 leading-normal">Install the BCA Smart dashboard on your desktop or mobile homescreen.</p>
+      <button onclick="triggerPwaInstall()" class="w-full mt-3 py-2 px-3 bg-cyan-500 hover:bg-cyan-400 text-black font-extrabold text-[10px] uppercase tracking-wider rounded-xl shadow-md shadow-cyan-500/10 transition-all active:scale-[0.97]">
+        Install Dashboard
+      </button>
+    </div>
+
+    <!-- Dynamic User Account Card with Logout -->
+    <div id="sidebarUserCard" class="p-4 bg-gray-900/60 border border-gray-800 rounded-3xl space-y-3">
+      <div class="flex items-center gap-3">
+        <div id="sidebarAvatar" class="w-10 h-10 rounded-full bg-cyan-950 border border-cyan-800 flex items-center justify-center font-bold text-cyan-400 shadow-inner">
+          AJ
+        </div>
+        <div class="min-w-0 flex-1">
+          <h4 id="sidebarUserName" class="text-xs font-black text-white truncate">Alen Joseph</h4>
+          <p id="sidebarUserRole" class="text-xs text-gray-500 truncate">Administrator</p>
+        </div>
+      </div>
+      <button onclick="logout()" class="w-full py-2 bg-slate-950 hover:bg-slate-900 border border-slate-800 rounded-xl font-bold text-[10px] text-red-400 hover:text-red-300 transition-all flex items-center justify-center gap-1.5 active:scale-[0.96]">
+        <span>🚪</span> Sign Out
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN SCROLL CONTAINER -->
+  <div class="flex-1 flex flex-col h-screen overflow-hidden">
+
+    <!-- MOBILE HEADER -->
+    <header class="flex justify-between items-center md:hidden p-4 bg-gray-900/40 backdrop-blur-md border-b border-gray-800/60 z-10">
+      <div class="flex items-center gap-3">
+        <div class="h-8 w-8 rounded-xl bg-gradient-to-tr from-cyan-600 to-emerald-400 flex items-center justify-center font-bold text-black text-sm">
+          B
+        </div>
+        <h1 class="text-base font-bold tracking-tight text-white">BCA Smart</h1>
+      </div>
+      
+      <select id="mobileTabSelector" onchange="switchTab(this.value)" class="bg-gray-900 border border-gray-800 text-white rounded-xl py-1.5 px-3 text-xs focus:outline-none focus:border-cyan-500 font-semibold">
+        <option value="Dashboard">Dashboard</option>
+        <option value="Attendance">Attendance</option>
+        <option value="Students">Students</option>
+        <option value="Subjects">Subjects</option>
+        <option value="Analytics">Analytics</option>
+      </select>
+    </header>
+
+    <!-- VIEWS MOUNT POINT -->
+    <main class="flex-1 overflow-y-auto p-6 md:p-10 max-w-7xl mx-auto w-full">
+
+      <!-- ============================================== -->
+      <!-- 1. DASHBOARD VIEW -->
+      <!-- ============================================== -->
+      <section id="view-Dashboard" class="view-pane space-y-10">
+        
+        <!-- Header -->
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
+          <div>
+            <h2 class="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">
+              BCA Department Dashboard
+            </h2>
+            <p class="text-slate-400 mt-1 text-sm">
+              Smart Attendance Analytics & Curriculum Manager
+            </p>
+          </div>
+          <button onclick="switchTab('Attendance')" class="bg-cyan-500 hover:bg-cyan-400 text-black px-6 py-3.5 rounded-2xl font-bold shadow-lg shadow-cyan-500/25 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-2">
+            📅 Mark Attendance
+          </button>
+        </div>
+
+        <!-- Stats Cards Grid -->
+        <div id="statsGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+          <!-- Dynamically Loaded Stats -->
+        </div>
+
+        <!-- Interactive Split: Attendance & Curriculum Overview -->
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-8">
+          
+          <!-- Subject Attendance Progress Cards -->
+          <div class="glass-card rounded-3xl p-6 shadow-xl relative overflow-hidden glow-cyan">
+            <div class="flex justify-between items-center mb-6">
+              <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                <span>📊</span> Subject Attendance Levels
+              </h3>
+              <span class="text-xs text-slate-500 font-semibold">Active Classes</span>
+            </div>
+            
+            <div id="dashboardSubjectsProgressList" class="space-y-6">
+              <!-- Dynamically populated dynamic subjects progress list -->
+            </div>
+          </div>
+
+          <!-- Curriculum Overview Panel -->
+          <div class="glass-card rounded-3xl p-6 shadow-xl relative overflow-hidden">
+            <div class="flex justify-between items-center mb-6">
+              <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                <span>📚</span> Curriculum & Subjects
+              </h3>
+              <button onclick="switchTab('Subjects')" class="text-xs text-cyan-400 font-semibold hover:underline">
+                Manage Subjects &rarr;
+              </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3 mb-6 text-center">
+              <div class="bg-gray-950/60 p-3.5 border border-slate-800/40 rounded-2xl">
+                <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Year 1 (S1/S2)</p>
+                <h4 id="subjCount-y1" class="text-2xl font-extrabold text-white mt-1">--</h4>
+                <span class="text-[9px] font-semibold text-slate-500">Subjects</span>
+              </div>
+              <div class="bg-gray-950/60 p-3.5 border border-slate-800/40 rounded-2xl">
+                <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Year 2 (S3/S4)</p>
+                <h4 id="subjCount-y2" class="text-2xl font-extrabold text-cyan-400 mt-1">--</h4>
+                <span class="text-[9px] font-semibold text-slate-500">Subjects</span>
+              </div>
+              <div class="bg-gray-950/60 p-3.5 border border-slate-800/40 rounded-2xl">
+                <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Year 3 (S5/S6)</p>
+                <h4 id="subjCount-y3" class="text-2xl font-extrabold text-white mt-1">--</h4>
+                <span class="text-[9px] font-semibold text-slate-500">Subjects</span>
+              </div>
+            </div>
+
+            <div class="bg-gray-950/60 p-4 border border-gray-850 rounded-2xl flex justify-between items-center gap-4">
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Registered Courseware</p>
+                <h4 id="subjCount-total" class="text-2xl font-extrabold text-cyan-400 mt-1">-- <span class="text-xs text-slate-500 font-normal">Active Subjects</span></h4>
+              </div>
+              <span class="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                Active Program
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Student Snapshot Registry -->
+        <div class="glass-card rounded-3xl p-6 shadow-xl overflow-hidden">
+          <div class="flex justify-between items-center mb-6">
+            <h3 class="text-lg font-bold text-white">Registry Snapshot (Top Attendance Levels)</h3>
+            <button onclick="switchTab('Students')" class="text-xs text-cyan-400 font-semibold hover:underline">
+              View All Students &rarr;
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-800 text-slate-500 text-xs font-bold uppercase tracking-wider">
+                  <th class="pb-3">Name</th>
+                  <th class="pb-3">Semester</th>
+                  <th class="pb-3">Attendance</th>
+                  <th class="pb-3">Status</th>
+                </tr>
+              </thead>
+              <tbody id="dashboardTableBody" class="divide-y divide-slate-800/40 text-sm">
+                <!-- Dynamically Loaded Students -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================== -->
+      <!-- 2. ATTENDANCE VIEW (Optimized & Grouped) -->
+      <!-- ============================================== -->
+      <section id="view-Attendance" class="view-pane space-y-6 hidden max-w-4xl mx-auto">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div>
+            <h2 class="text-3xl font-extrabold bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">
+              Daily Attendance Register
+            </h2>
+            <p class="text-slate-400 mt-1 text-xs">
+              Record daily class participation and automatically synchronize student metrics.
+            </p>
+          </div>
+
+          <!-- Dynamic counters -->
+          <div id="attendanceLiveBadge" class="px-4 py-2.5 bg-gray-950/60 border border-gray-800 rounded-2xl flex items-center gap-4 text-xs font-bold shadow-inner shrink-0">
+            <div class="text-cyan-400">Class Size: <span id="attCount-total">0</span></div>
+            <div class="w-1 h-3 bg-gray-800 rounded-full"></div>
+            <div class="text-emerald-400">Present: <span id="attCount-present">0</span></div>
+            <div class="w-1 h-3 bg-gray-800 rounded-full"></div>
+            <div class="text-red-400">Absent: <span id="attCount-absent">0</span></div>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-3xl p-6 md:p-8 shadow-xl space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Class Subject</label>
+              <select id="att-subject-sel" class="w-full bg-gray-950 border border-gray-800 rounded-xl p-3 mt-1.5 outline-none focus:border-cyan-500 text-xs font-semibold text-white">
+                <option value="Data Structures">Data Structures (BCA301)</option>
+                <option value="Java Programming">Java Programming (BCA302)</option>
+                <option value="Operating System">Operating System (BCA303)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Target Semester</label>
+              <select id="att-sem-sel" class="w-full bg-gray-950 border border-gray-800 rounded-xl p-3 mt-1.5 outline-none focus:border-cyan-500 text-xs font-semibold text-white" onchange="renderAttendanceSheet()">
+                <optgroup label="Year 1">
+                  <option value="Semester 1">Semester 1</option>
+                  <option value="Semester 2">Semester 2</option>
+                </optgroup>
+                <optgroup label="Year 2">
+                  <option value="Semester 3" selected>Semester 3</option>
+                  <option value="Semester 4">Semester 4</option>
+                </optgroup>
+                <optgroup label="Year 3">
+                  <option value="Semester 5">Semester 5</option>
+                  <option value="Semester 6">Semester 6</option>
+                </optgroup>
+              </select>
+            </div>
+
+            <div>
+              <label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Date of Lecture</label>
+              <input id="att-date-input" type="date" class="w-full bg-gray-950 border border-gray-800 rounded-xl p-3 mt-1.5 outline-none focus:border-cyan-500 text-xs font-semibold text-white">
+            </div>
+          </div>
+
+          <!-- Roll Call Sheet Card -->
+          <div class="border border-slate-800/80 rounded-2xl overflow-hidden bg-gray-950/20 shadow-inner">
+            <div class="bg-gray-950/60 p-4 border-b border-slate-800/80 flex flex-col sm:flex-row justify-between items-center gap-4">
+              <div class="flex items-center gap-3 w-full sm:w-auto">
+                <span class="font-bold text-white text-sm">Roll Call Ledger</span>
+                <input id="attStudentSearch" type="text" placeholder="Quick search student name..." class="bg-gray-950 border border-gray-850 rounded-xl px-3 py-1.5 outline-none text-xs font-semibold text-white focus:border-cyan-500 w-full sm:w-56" oninput="renderAttendanceSheet()">
+              </div>
+              
+              <div class="flex gap-2 shrink-0">
+                <button type="button" onclick="toggleAllAttendance(true)" class="text-[10px] px-2.5 py-1.5 bg-cyan-950 hover:bg-cyan-900 border border-cyan-800 text-cyan-400 font-bold rounded-lg transition-all">
+                  Present All
+                </button>
+                <button type="button" onclick="toggleAllAttendance(false)" class="text-[10px] px-2.5 py-1.5 bg-red-950/40 hover:bg-red-950/80 border border-red-900/40 text-red-400 font-bold rounded-lg transition-all">
+                  Absent All
+                </button>
+              </div>
+            </div>
+
+            <!-- Compact 2-column Grid -->
+            <div id="attendanceSheetList" class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 max-h-[350px] overflow-y-auto bg-gray-950/10">
+              <!-- Dynamically populated list of students -->
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-4">
+            <button onclick="switchTab('Dashboard')" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-850 text-slate-300 font-bold text-xs transition-all border border-slate-800">
+              Cancel
+            </button>
+            <button onclick="saveAttendance()" class="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-extrabold text-xs shadow-lg shadow-cyan-500/20 transition-all">
+              Submit Attendance Logs
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================== -->
+      <!-- 3. STUDENTS REGISTRY VIEW -->
+      <!-- ============================================== -->
+      <section id="view-Students" class="view-pane space-y-8 hidden">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
+          <div>
+            <h2 class="text-3xl font-extrabold bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">
+              BCA Student Registry
+            </h2>
+            <p class="text-slate-400 mt-1 text-sm">
+              Register, update, or audit student performance metrics in the system.
+            </p>
+          </div>
+
+          <button onclick="openAddStudentModal()" class="bg-cyan-500 hover:bg-cyan-400 text-black px-5 py-3 rounded-2xl font-bold shadow-lg shadow-cyan-500/20 transition-all flex items-center gap-2">
+            <span>➕</span> Register New Student
+          </button>
+        </div>
+
+        <!-- Filter Toolbars -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <input id="studentSearch" type="text" placeholder="Search by name or student ID..." class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 outline-none focus:border-cyan-500 text-white font-medium text-sm" oninput="renderStudentsRegistry()">
+          
+          <select id="semFilter" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 outline-none focus:border-cyan-500 text-slate-300 font-semibold text-sm" onchange="renderStudentsRegistry()">
+            <option value="All">All Semesters</option>
+            <optgroup label="Year 1">
+              <option value="Semester 1">Semester 1</option>
+              <option value="Semester 2">Semester 2</option>
+            </optgroup>
+            <optgroup label="Year 2">
+              <option value="Semester 3">Semester 3</option>
+              <option value="Semester 4">Semester 4</option>
+            </optgroup>
+            <optgroup label="Year 3">
+              <option value="Semester 5">Semester 5</option>
+              <option value="Semester 6">Semester 6</option>
+            </optgroup>
+          </select>
+
+          <select id="statusFilter" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 outline-none focus:border-cyan-500 text-slate-300 font-semibold text-sm" onchange="renderStudentsRegistry()">
+            <option value="All">All Statuses</option>
+            <option value="Excellent">Excellent</option>
+            <option value="Safe">Safe</option>
+            <option value="Risk">Risk</option>
+          </select>
+        </div>
+
+        <!-- Main Students Table Card -->
+        <div class="glass-card rounded-3xl p-6 shadow-xl overflow-hidden border border-slate-800/80">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-800 bg-gray-950/40 text-slate-500 text-xs font-bold uppercase tracking-wider">
+                  <th class="p-4">Roll ID</th>
+                  <th class="p-4">Full Name</th>
+                  <th class="p-4">Semester</th>
+                  <th class="p-4">Attendance</th>
+                  <th class="p-4">Status</th>
+                  <th class="p-4 text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="studentsTableBody" class="divide-y divide-slate-800/40 text-sm">
+                <!-- Dynamically populated list of all students -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================== -->
+      <!-- 4. DEDICATED SUBJECTS VIEW (NEW - Admin/Faculty) -->
+      <!-- ============================================== -->
+      <section id="view-Subjects" class="view-pane space-y-8 hidden max-w-5xl mx-auto">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h2 class="text-3xl font-extrabold bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">
+              Curriculum Subjects
+            </h2>
+            <p class="text-slate-400 mt-1 text-sm">
+              Manage course subjects and curriculum settings across all six semesters.
+            </p>
+          </div>
+          <button id="addSubjectBtn" onclick="openAddSubjectModal()" class="h-10 px-5 bg-cyan-500 hover:bg-cyan-400 text-black font-extrabold text-xs uppercase tracking-wider rounded-2xl shadow-lg shadow-cyan-500/10 flex items-center gap-2 active:scale-95 transition-all">
+            <span>➕</span> Add New Subject
+          </button>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="glass-card rounded-3xl p-4 flex flex-col sm:flex-row items-center gap-4">
+          <div class="w-full sm:w-72">
+            <label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Filter by Semester</label>
+            <select id="subj-sem-filter" class="w-full bg-gray-950 border border-gray-850 rounded-xl p-2.5 mt-1 outline-none focus:border-cyan-500 text-xs font-semibold text-white" onchange="renderSubjectsList()">
+              <option value="All">All Semesters</option>
+              <optgroup label="Year 1">
+                <option value="Semester 1">Semester 1</option>
+                <option value="Semester 2">Semester 2</option>
+              </optgroup>
+              <optgroup label="Year 2">
+                <option value="Semester 3">Semester 3</option>
+                <option value="Semester 4">Semester 4</option>
+              </optgroup>
+              <optgroup label="Year 3">
+                <option value="Semester 5">Semester 5</option>
+                <option value="Semester 6">Semester 6</option>
+              </optgroup>
+            </select>
+          </div>
+          <div class="flex-1 w-full sm:w-auto">
+            <label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Search Subject</label>
+            <input id="subjSearchQuery" type="text" placeholder="Search code or name..." class="w-full bg-gray-950 border border-gray-855 rounded-xl px-3 py-2 mt-1 outline-none text-xs font-semibold text-white focus:border-cyan-500" oninput="renderSubjectsList()">
+          </div>
+        </div>
+
+        <!-- Subjects Grid List -->
+        <div id="subjectsGridList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <!-- Dynamically populated list of subjects -->
+        </div>
+      </section>
+
+      <!-- ============================================== -->
+      <!-- 5. ANALYTICS VIEW -->
+      <!-- ============================================== -->
+      <section id="view-Analytics" class="view-pane space-y-8 hidden">
+        <div>
+          <h2 class="text-3xl font-extrabold bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">
+            System Analytics
+          </h2>
+          <p class="text-slate-400 mt-1 text-sm">
+            Live charting indicating course metrics, grade counts, and pass margins.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <!-- Eligibility Doughnut Chart Card -->
+          <div class="glass-card rounded-3xl p-6 border border-slate-800/80 flex flex-col justify-between items-center text-center shadow-xl h-[380px]">
+            <h4 class="font-extrabold text-white text-base">Course Eligibility Ratio</h4>
+            
+            <div class="w-48 h-48 relative flex items-center justify-center">
+              <canvas id="chartEligibility"></canvas>
+            </div>
+
+            <p id="eligibilitySummary" class="text-xs text-slate-400 px-4 leading-normal">
+              Analyzing registry attendance logs.
+            </p>
+          </div>
+
+          <!-- Grade Spread Bar Chart Card -->
+          <div class="glass-card rounded-3xl p-6 border border-slate-800/80 col-span-2 shadow-xl h-[380px] flex flex-col justify-between">
+            <h4 class="font-extrabold text-white text-base">Internal Grades Spread</h4>
+            
+            <div class="flex-1 w-full max-h-[250px] mt-4 flex items-center justify-center">
+              <canvas id="chartGrades"></canvas>
+            </div>
+            
+            <p class="text-[10px] text-slate-500 font-bold uppercase mt-2">
+              Performance spans: Excellent (>=44), Safe (25-43), Risk (<25) based on internal predictors.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================== -->
+      <!-- 6. STUDENT DASHBOARD VIEW -->
+      <!-- ============================================== -->
+      <section id="view-StudentDashboard" class="view-pane space-y-8 hidden max-w-4xl mx-auto">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 bg-gradient-to-tr from-cyan-950/20 to-slate-900/40 p-6 rounded-3xl border border-cyan-800/20 glow-cyan">
+          <div>
+            <h2 id="studentWelcomeTitle" class="text-3xl font-extrabold bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">
+              Welcome back, Student!
+            </h2>
+            <p id="studentWelcomeSubtitle" class="text-slate-400 mt-1 text-sm font-semibold">
+              Personal Academic Performance Tracking Portal
+            </p>
+          </div>
+          <button onclick="logout()" class="px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-850 hover:text-red-400 text-slate-300 font-bold text-xs transition-all border border-slate-850 active:scale-[0.97]">
+            🚪 Sign Out
+          </button>
+        </div>
+
+        <!-- Student metrics cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="glass-card rounded-2xl p-5 border border-slate-800/80">
+            <p class="text-[10px] uppercase font-bold tracking-wider text-slate-500">Overall Attendance Ratio</p>
+            <h3 id="studentCard-attendance" class="text-3xl font-extrabold mt-1 text-white">--%</h3>
+            <div class="w-full bg-slate-800 h-1.5 rounded-full mt-3 overflow-hidden">
+              <div id="studentCard-attendance-bar" class="bg-cyan-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+          <div class="glass-card rounded-2xl p-5 border border-slate-800/80 flex items-center justify-between">
+            <div>
+              <p class="text-[10px] uppercase font-bold tracking-wider text-slate-500">Academic Standing Status</p>
+              <h3 id="studentCard-status-label" class="text-2xl font-extrabold mt-1 text-white">Evaluating...</h3>
+            </div>
+            <span id="studentCard-status-badge" class="px-3.5 py-1.5 rounded-xl text-[10px] font-extrabold uppercase tracking-wide bg-slate-950 border border-slate-850">
+              --
+            </span>
+          </div>
+        </div>
+
+        <!-- Student Performance Analysis Card -->
+        <div class="glass-card rounded-3xl p-6 border border-slate-800/80 space-y-6 relative overflow-hidden glow-cyan">
+          <div class="flex justify-between items-center border-b border-slate-800/60 pb-4">
+            <h4 class="font-extrabold text-white text-base flex items-center gap-2">
+              <span>📈</span> My Attendance Progress & Advice
+            </h4>
+            <span id="studentStatusBadge" class="px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-slate-900 border border-slate-800">
+              Evaluating...
+            </span>
+          </div>
+
+          <div class="flex flex-col md:flex-row items-center gap-6">
+            <div class="relative flex items-center justify-center shrink-0 w-32 h-32 rounded-full border border-cyan-800/20 bg-cyan-950/20">
+              <div class="text-center">
+                <h3 id="studentStatusTotal" class="text-4xl font-extrabold text-cyan-400">0%</h3>
+                <p class="text-[9px] text-slate-500 font-bold uppercase mt-1">Ratio</p>
+              </div>
+            </div>
+            <div class="space-y-3">
+              <h5 class="text-sm font-bold text-white">Attendance Standing Assessment</h5>
+              <p id="studentSuggestionText" class="text-xs text-slate-400 leading-normal">
+                Your class attendance standing advice details are displayed here.
+              </p>
+            </div>
+          </div>
+
+          <!-- Subject attendance logs -->
+          <div class="border-t border-slate-800/60 pt-4 space-y-4">
+            <h5 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Estimated Subject Statuses</h5>
+            <div id="studentSubjectProgressList" class="space-y-3">
+              <!-- Dynamically loaded list of subject attendance logs for student -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- ADD STUDENT MODAL -->
+  <!-- ============================================== -->
+  <div id="modalAddStudent" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-gray-900 border border-gray-800 rounded-3xl p-6 md:p-8 max-w-lg w-full shadow-2xl">
+      <h3 class="text-2xl font-bold text-white mb-1">Register New Student</h3>
+      <p class="text-slate-400 text-xs mb-6">Enter starting metrics to append a student entry.</p>
+
+      <form id="addStudentForm" onsubmit="saveNewStudent(event)" class="space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div class="col-span-2">
+            <label class="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Student Full Name</label>
+            <input id="add-name" type="text" required placeholder="Enter full name" class="w-full bg-gray-950 border border-slate-800 rounded-xl p-3 outline-none mt-1.5 focus:border-cyan-500 font-semibold text-white text-sm">
+          </div>
+
+          <div>
+            <label class="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Student Roll ID</label>
+            <input id="add-id" type="text" required placeholder="BCA-2026-XYZ" class="w-full bg-gray-950 border border-slate-800 rounded-xl p-3 outline-none mt-1.5 focus:border-cyan-500 font-mono text-white text-sm">
+          </div>
+
+          <div>
+            <label class="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Active Semester</label>
+            <select id="add-semester" class="w-full bg-gray-950 border border-slate-800 rounded-xl p-3 outline-none mt-1.5 focus:border-cyan-500 font-semibold text-white text-sm">
+              <optgroup label="Year 1">
+                <option value="Semester 1">Semester 1</option>
+                <option value="Semester 2">Semester 2</option>
+              </optgroup>
+              <optgroup label="Year 2">
+                <option value="Semester 3" selected>Semester 3</option>
+                <option value="Semester 4">Semester 4</option>
+              </optgroup>
+              <optgroup label="Year 3">
+                <option value="Semester 5">Semester 5</option>
+                <option value="Semester 6">Semester 6</option>
+              </optgroup>
+            </select>
+          </div>
+
+          <div class="col-span-2">
+            <label class="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Starting Attendance %</label>
+            <input id="add-attendance" type="number" min="0" max="100" value="80" required class="w-full bg-gray-950 border border-slate-800 rounded-xl p-3 outline-none mt-1.5 focus:border-cyan-500 font-semibold text-white text-sm">
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3 mt-8">
+          <button type="button" onclick="closeAddStudentModal()" class="px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-850 text-slate-300 font-bold text-sm transition-all border border-slate-850">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-extrabold text-sm shadow-lg shadow-cyan-500/20 transition-all">
+            Add Student
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- EDIT STUDENT MODAL -->
+  <!-- ============================================== -->
+  <div id="modalEditStudent" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-gray-900 border border-gray-800 rounded-3xl p-6 md:p-8 max-w-lg w-full shadow-2xl">
+      <h3 class="text-2xl font-bold text-white mb-1">Modify Student Record</h3>
+      <p class="text-slate-400 text-xs mb-6">Modify details of <span id="editStudentLabel" class="text-cyan-400 font-bold"></span></p>
+
+      <form id="editStudentForm" onsubmit="saveEditStudent(event)" class="space-y-4">
+        <input id="edit-id" type="hidden">
+        
+        <div class="grid grid-cols-2 gap-4">
+          <div class="col-span-2">
+            <label class="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Student Full Name</label>
+            <input id="edit-name" type="text" required placeholder="Enter full name" class="w-full bg-gray-950 border border-slate-800 rounded-xl p-3 outline-none mt-1.5 focus:border-cyan-500 font-semibold text-white text-sm">
+          </div>
+
+          <div>
+            <label class="text-[10px] font-bold uppercase text-slate-400 tracking-wider font-mono">Roll ID (Non-editable)</label>
+            <input id="edit-id-display" type="text" disabled class="w-full bg-slate-800/50 border border-slate-850 rounded-xl p-3 outline-none mt-1.5 font-mono text-slate-500 text-sm cursor-not-allowed">
+          </div>
+
+          <div>
+            <label class="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Semester Level</label>
+            <select id="edit-semester" class="w-full bg-gray-950 border border-slate-800 rounded-xl p-3 outline-none mt-1.5 focus:border-cyan-500 font-semibold text-white text-sm">
+              <optgroup label="Year 1">
+                <option value="Semester 1">Semester 1</option>
+                <option value="Semester 2">Semester 2</option>
+              </optgroup>
+              <optgroup label="Year 2">
+                <option value="Semester 3">Semester 3</option>
+                <option value="Semester 4">Semester 4</option>
+              </optgroup>
+              <optgroup label="Year 3">
+                <option value="Semester 5">Semester 5</option>
+                <option value="Semester 6">Semester 6</option>
+              </optgroup>
+            </select>
+          </div>
+
+          <div class="col-span-2">
+            <label class="text-[10px] font-bold uppercase text-slate-400 tracking-wider font-semibold">Attendance percentage</label>
+            <input id="edit-attendance" type="number" min="0" max="100" required class="w-full bg-gray-950 border border-slate-800 rounded-xl p-3 outline-none mt-1.5 focus:border-cyan-500 font-semibold text-white text-sm">
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3 mt-8">
+          <button type="button" onclick="closeEditStudentModal()" class="px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-850 text-slate-300 font-bold text-sm transition-all border border-slate-800">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-extrabold text-sm shadow-lg shadow-cyan-500/20 transition-all">
+            Save Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- ADD SUBJECT MODAL (NEW) -->
+  <!-- ============================================== -->
+  <div id="modalAddSubject" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-gray-900 border border-gray-800 rounded-3xl p-6 md:p-8 max-w-lg w-full shadow-2xl">
+      <h3 class="text-2xl font-bold text-white mb-1">Add New Subject</h3>
+      <p class="text-slate-400 text-xs mb-6">Create a new course subject under the department curriculum.</p>
+
+      <form id="addSubjectForm" onsubmit="saveNewSubject(event)" class="space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div class="col-span-2">
+            <label class="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Subject Name</label>
+            <input id="subj-name" type="text" required placeholder="e.g. Advanced Java Programming" class="w-full bg-gray-950 border border-slate-800 rounded-xl p-3 outline-none mt-1.5 focus:border-cyan-500 font-semibold text-white text-sm">
+          </div>
+
+          <div>
+            <label class="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Course Code</label>
+            <input id="subj-code" type="text" required placeholder="e.g. BCA305" class="w-full bg-gray-950 border border-slate-805 rounded-xl p-3 outline-none mt-1.5 focus:border-cyan-500 font-semibold text-white text-sm">
+          </div>
+
+          <div>
+            <label class="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Semester</label>
+            <select id="subj-semester" class="w-full bg-gray-950 border border-slate-800 rounded-xl p-3 outline-none mt-1.5 focus:border-cyan-500 font-semibold text-white text-sm">
+              <optgroup label="Year 1">
+                <option value="Semester 1">Semester 1</option>
+                <option value="Semester 2">Semester 2</option>
+              </optgroup>
+              <optgroup label="Year 2">
+                <option value="Semester 3" selected>Semester 3</option>
+                <option value="Semester 4">Semester 4</option>
+              </optgroup>
+              <optgroup label="Year 3">
+                <option value="Semester 5">Semester 5</option>
+                <option value="Semester 6">Semester 6</option>
+              </optgroup>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3 mt-8">
+          <button type="button" onclick="closeAddSubjectModal()" class="px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-850 text-slate-300 font-bold text-sm transition-all border border-slate-800">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-extrabold text-sm shadow-lg shadow-cyan-500/20 transition-all">
+            Add Subject
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- CORE JAVASCRIPT SYSTEM ENGINE -->
+  <!-- ============================================== -->
+  <script>
+    // PRE-SEEDED CORE DATA (Shares identical database keys with React version - Expanded with 12 Students across 6 semesters)
+    const DEFAULT_STUDENTS = [
+      { id: 'BCA-2026-001', name: 'Midhun Raj', semester: 'Semester 1', attendance: 91, assignment: 20, seminar: 10, viva: 9 },
+      { id: 'BCA-2026-002', name: 'Devika S', semester: 'Semester 1', attendance: 78, assignment: 16, seminar: 8, viva: 7 },
+      { id: 'BCA-2026-003', name: 'Rohan Matthew', semester: 'Semester 2', attendance: 85, assignment: 17, seminar: 9, viva: 8 },
+      { id: 'BCA-2026-004', name: 'Priya Nair', semester: 'Semester 2', attendance: 73, assignment: 14, seminar: 7, viva: 6 },
+      { id: 'BCA-2026-005', name: 'Alen Joseph', semester: 'Semester 3', attendance: 82, assignment: 18, seminar: 9, viva: 8 },
+      { id: 'BCA-2026-006', name: 'Anjali Sharma', semester: 'Semester 3', attendance: 88, assignment: 17, seminar: 8, viva: 8 },
+      { id: 'BCA-2026-007', name: 'Sandra K', semester: 'Semester 4', attendance: 74, assignment: 15, seminar: 8, viva: 7 },
+      { id: 'BCA-2026-008', name: 'Kiran Kumar', semester: 'Semester 4', attendance: 92, assignment: 19, seminar: 9, viva: 9 },
+      { id: 'BCA-2026-009', name: 'Rahul Krishna', semester: 'Semester 5', attendance: 68, assignment: 12, seminar: 6, viva: 5 },
+      { id: 'BCA-2026-010', name: 'Gautham J', semester: 'Semester 5', attendance: 62, assignment: 10, seminar: 5, viva: 4 },
+      { id: 'BCA-2026-011', name: 'Abhiram P', semester: 'Semester 6', attendance: 95, assignment: 19, seminar: 10, viva: 10 },
+      { id: 'BCA-2026-012', name: 'Meera Nair', semester: 'Semester 6', attendance: 86, assignment: 18, seminar: 9, viva: 8 }
+    ];
+
+    // SAFE LOCAL STORAGE WRAPPER (Prevents crashes in sandboxed/local environments like Chrome file://)
+    const storage = {
+      getItem(key) {
+        try {
+          return localStorage.getItem(key);
+        } catch (e) {
+          console.warn('[PWA Storage] LocalStorage read blocked or unavailable:', e);
+          return null;
+        }
+      },
+      setItem(key, value) {
+        try {
+          localStorage.setItem(key, value);
+        } catch (e) {
+          console.warn('[PWA Storage] LocalStorage write blocked or unavailable:', e);
+        }
+      }
+    };
+
+    // STATE INITIALIZATION
+    let students = [];
+    let currentTab = 'Dashboard';
+    let attendanceSheet = {}; // id -> present boolean
+    
+    // AUTHENTICATION STATES
+    let currentRole = 'student';
+    let currentUser = null;
+
+    // ROLE TAB SWITCHER
+    function setLoginRole(role) {
+      currentRole = role;
+      
+      // Hide all forms first
+      document.getElementById('loginForm-student').classList.toggle('hidden', role !== 'student');
+      document.getElementById('loginForm-faculty').classList.toggle('hidden', role !== 'faculty');
+      document.getElementById('loginForm-admin').classList.toggle('hidden', role !== 'admin');
+
+      // Update styling tags on tab selectors
+      document.querySelectorAll('[id^="loginTab-"]').forEach(btn => {
+        if (btn.id === `loginTab-${role}`) {
+          btn.className = "flex-1 py-2.5 rounded-xl font-bold text-xs transition-all text-cyan-400 bg-gray-900 border border-gray-800/50 shadow";
+        } else {
+          btn.className = "flex-1 py-2.5 rounded-xl font-bold text-xs transition-all text-slate-400 hover:text-white";
+        }
+      });
+    }
+
+    // LOGIN DISPATCHER
+    function attemptLogin(role, event) {
+      if (event) event.preventDefault();
+
+      if (role === 'admin') {
+        const user = document.getElementById('login-admin-user').value.trim();
+        const pass = document.getElementById('login-admin-pass').value.trim();
+        if (user === 'admin' && pass === 'admin123') {
+          currentUser = { role: 'admin', name: 'Alen Joseph', details: 'System Administrator' };
+          showToast('Welcome back, System Administrator!');
+          loginSuccess();
+        } else {
+          showToast('Invalid Administrator credentials!', 'error');
+        }
+      } else if (role === 'faculty') {
+        const user = document.getElementById('login-faculty-user').value.trim();
+        const pass = document.getElementById('login-faculty-pass').value.trim();
+        if (user === 'faculty' && pass === 'faculty123') {
+          currentUser = { role: 'faculty', name: 'Dr. Elizabeth', details: 'BCA Faculty Member' };
+          showToast('Welcome back, Faculty Member!');
+          loginSuccess();
+        } else {
+          showToast('Invalid Faculty credentials!', 'error');
+        }
+      } else if (role === 'student') {
+        const rollId = document.getElementById('login-student-id').value.trim();
+        const found = students.find(s => s.id.toLowerCase() === rollId.toLowerCase());
+        if (found) {
+          currentUser = { role: 'student', name: found.name, studentId: found.id, student: found };
+          showToast(`Welcome back, ${found.name}!`);
+          loginSuccess();
+        } else {
+          showToast('Student Roll ID not found in roster!', 'error');
+        }
+      }
+    }
+
+    // SUCCESSFUL AUTHENTICATION HANDLER
+    function loginSuccess() {
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('mainWorkspace').classList.remove('hidden');
+
+      const sidebar = document.querySelector('aside');
+
+      if (currentUser.role === 'student') {
+        // Completely isolate student view from department dashboard components
+        sidebar.classList.remove('md:flex');
+        sidebar.classList.add('hidden');
+
+        document.getElementById('mobileTabSelector').classList.add('hidden');
+
+        document.querySelectorAll('.view-pane').forEach(el => el.classList.add('hidden'));
+        document.getElementById('view-StudentDashboard').classList.remove('hidden');
+
+        const s = currentUser.student;
+
+        // Render profile text
+        document.getElementById('studentWelcomeTitle').innerText = `Welcome back, ${s.name}!`;
+        document.getElementById('studentWelcomeSubtitle').innerText = `${s.id} • ${s.semester} • Student Workspace`;
+
+        // Sync initial attendance
+        document.getElementById('studentCard-attendance').innerText = `${s.attendance}%`;
+        document.getElementById('studentCard-attendance-bar').style.width = `${s.attendance}%`;
+
+        const att = Number(s.attendance);
+        let status = 'Safe';
+        let badgeColor = "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+        let advice = "Your attendance is satisfactory. Continue attending standard class sessions to maintain university eligibility.";
+
+        if (att >= 90) {
+          status = 'Excellent';
+          badgeColor = "bg-cyan-500/10 text-cyan-400 border border-cyan-500/20";
+          advice = "Exceptional performance standings! You have outstanding class attendance. Keep maintaining this exemplary pace.";
+        } else if (att < 75) {
+          status = 'Risk';
+          badgeColor = "bg-red-500/10 text-red-400 border border-red-500/20";
+          advice = "CRITICAL ALERT: Your overall class attendance ratio is below the 75% limit. You are currently ineligible for exams. Attend all upcoming lectures immediately.";
+        }
+
+        document.getElementById('studentCard-status-label').innerText = `${status} Standings`;
+        const stBadge = document.getElementById('studentCard-status-badge');
+        stBadge.innerText = status;
+        stBadge.className = `px-3.5 py-1.5 rounded-xl text-[10px] font-extrabold uppercase tracking-wide ${badgeColor}`;
+
+        document.getElementById('studentStatusTotal').innerText = `${att}%`;
+        const stStatusBadge = document.getElementById('studentStatusBadge');
+        stStatusBadge.innerText = status;
+        stStatusBadge.className = `px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wide ${badgeColor}`;
+
+        document.getElementById('studentSuggestionText').innerText = advice;
+
+        // Render subject-wise progress list dynamically for student!
+        const progressList = document.getElementById('studentSubjectProgressList');
+        if (progressList) {
+          progressList.innerHTML = '';
+          const semesterSubjs = subjects.filter(sub => sub.semester === s.semester);
+          
+          if (semesterSubjs.length === 0) {
+            progressList.innerHTML = '<p class="text-xs text-slate-500">No subjects configured for your semester yet.</p>';
+          } else {
+            semesterSubjs.forEach((sub, idx) => {
+              // Calculate mock attendance variation for high fidelity look
+              const offset = idx === 0 ? 2 : (idx === 1 ? -4 : (idx === 2 ? 5 : -1));
+              const subAtt = Math.max(0, Math.min(100, att + offset));
+              const subStatus = subAtt >= 75 ? 'Safe' : 'Risk';
+              
+              progressList.innerHTML += `
+                <div>
+                  <div class="flex justify-between mb-1.5 text-xs font-semibold">
+                    <span class="text-slate-300">${sub.name} (${sub.code})</span>
+                    <span class="text-cyan-400 font-bold">${subAtt}% (${subStatus})</span>
+                  </div>
+                  <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden">
+                    <div class="bg-gradient-to-r from-cyan-500 to-emerald-400 h-full rounded-full transition-all duration-500" style="width: ${subAtt}%"></div>
+                  </div>
+                </div>
+              `;
+            });
+          }
+        }
+      } else {
+        // Enforce traditional department dashboard layouts
+        sidebar.classList.add('md:flex');
+        sidebar.classList.remove('hidden');
+
+        document.getElementById('mobileTabSelector').classList.remove('hidden');
+
+        // Dynamic sidebar widget
+        const initials = currentUser.name.split(' ').map(n => n[0]).join('');
+        document.getElementById('sidebarAvatar').innerText = initials;
+        document.getElementById('sidebarUserName').innerText = currentUser.name;
+        document.getElementById('sidebarUserRole').innerText = currentUser.details;
+
+        // Hide "Register Student" button for Faculty
+        const regBtn = document.querySelector('button[onclick="openAddStudentModal()"]');
+        if (regBtn) {
+          if (currentUser.role === 'faculty') {
+            regBtn.classList.add('hidden');
+          } else {
+            regBtn.classList.remove('hidden');
+          }
+        }
+
+        // Return to standard landing tab
+        switchTab('Dashboard');
+      }
+    }
+
+    // LOGOUT METHOD
+    function logout() {
+      currentUser = null;
+
+      // Clear form inputs
+      document.getElementById('login-student-id').value = '';
+      document.getElementById('login-faculty-user').value = '';
+      document.getElementById('login-faculty-pass').value = '';
+      document.getElementById('login-admin-user').value = '';
+      document.getElementById('login-admin-pass').value = '';
+
+      // Reset views
+      document.getElementById('mainWorkspace').classList.add('hidden');
+      document.getElementById('loginView').classList.remove('hidden');
+
+      showToast('Logged out safely.');
+    }
+
+    // STUDENT SIMULATION COMPUTATIONS
+    function runStudentPredictor() {
+      if (!currentUser || currentUser.role !== 'student') return;
+
+      const att = Number(document.getElementById('studentSim-attendance').value);
+      const assign = Number(document.getElementById('studentSim-assignment').value);
+      const sem = Number(document.getElementById('studentSim-seminar').value);
+      const viva = Number(document.getElementById('studentSim-viva').value);
+
+      // Sync simulator label text fields
+      document.getElementById('studentSimLabel-attendance').innerText = att + '%';
+      document.getElementById('studentSimLabel-assignment').innerText = assign;
+      document.getElementById('studentSimLabel-seminar').innerText = sem;
+      document.getElementById('studentSimLabel-viva').innerText = viva;
+
+      // Scale points out of 50
+      let attPoints = 0;
+      if (att >= 90) attPoints = 10;
+      else if (att >= 85) attPoints = 8;
+      else if (att >= 80) attPoints = 6;
+      else if (att >= 75) attPoints = 4;
+      else attPoints = 0;
+
+      const total = attPoints + assign + sem + viva;
+
+      let status = 'Risk';
+      let colorClass = 'text-red-400';
+      if (total >= 44) {
+        status = 'Excellent';
+        colorClass = 'text-cyan-400';
+      } else if (total >= 25) {
+        status = 'Safe';
+        colorClass = 'text-emerald-400';
+      }
+
+      // Update predicted total score layout
+      document.getElementById('studentSimPredictTotal').innerText = total + ' / 50';
+      document.getElementById('studentSimPredictStatus').innerText = status;
+      document.getElementById('studentSimPredictStatus').className = `px-3 py-1.5 rounded-xl text-[10px] font-extrabold uppercase tracking-wide bg-slate-900 border border-slate-800 ${colorClass}`;
+    }
+
+    // DATABASE ONLINE TRACKER
+    let isDatabaseOnline = false;
+
+    // UPDATE STATUS INDICATOR PILL
+    function updateDbStatusBadge(status) {
+      const badge = document.getElementById('dbStatusBadge');
+      if (!badge) return;
+      if (status === 'online') {
+        isDatabaseOnline = true;
+        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-950/40 border border-cyan-800/40 text-[9px] font-bold mt-2.5 transition-all text-cyan-400 select-none";
+        badge.innerHTML = `<div class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></div> MySQL Online`;
+      } else {
+        isDatabaseOnline = false;
+        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-950/40 border border-amber-800/40 text-[9px] font-bold mt-2.5 transition-all text-amber-400 select-none";
+        badge.innerHTML = `<div class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></div> Local Offline Mode`;
+      }
+    }
+
+    // DISPATCH GET REQUEST TO PHP BACKEND WITH FAILOVER
+    function syncWithBackend() {
+      return fetch('api.php?action=get_students')
+        .then(res => res.json())
+        .then(data => {
+          if (data && data.success) {
+            students = data.students;
+            // Cache mirror update
+            storage.setItem('bca_smart_students', JSON.stringify(students));
+            updateDbStatusBadge('online');
+            return true;
+          } else {
+            throw new Error('Database offline reported');
+          }
+        })
+        .catch(err => {
+          console.warn('[Sync Engine] API connection failed. Loading local database mirror.', err);
+          updateDbStatusBadge('offline');
+
+          // LocalStorage fallback cache mirror loader
+          const saved = storage.getItem('bca_smart_students');
+          if (saved) {
+            try {
+              students = JSON.parse(saved);
+              if (students.length < 12) {
+                students = [...DEFAULT_STUDENTS];
+                storage.setItem('bca_smart_students', JSON.stringify(students));
+              }
+            } catch (e) {
+              students = [...DEFAULT_STUDENTS];
+              storage.setItem('bca_smart_students', JSON.stringify(students));
+            }
+          } else {
+            students = [...DEFAULT_STUDENTS];
+            storage.setItem('bca_smart_students', JSON.stringify(students));
+          }
+          return false;
+        });
+    }
+
+    // CHART REFERENCES
+    let chartEligibilityObj = null;
+    let chartGradesObj = null;
+
+    // PAGE INITIALIZE ACTIONS
+    window.addEventListener('DOMContentLoaded', () => {
+      // Set today's date in attendance panel
+      document.getElementById('att-date-input').value = new Date().toISOString().split('T')[0];
+
+      // Try database sync first, then load UI
+      syncWithBackend().then(() => {
+        renderDashboard();
+        renderStudentsRegistry();
+        renderAttendanceSheet();
+        quickCalculate();
+        runPredictor();
+        initAnalyticsCharts();
+      });
+    });
+
+    // --- TOAST NOTIFICATIONS ---
+    function showToast(message, type = 'success') {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMsg');
+      const toastDot = document.getElementById('toastDot');
+
+      toastMsg.innerText = message;
+      
+      if (type === 'error') {
+        toast.className = "fixed top-6 right-6 z-50 px-6 py-4 rounded-2xl shadow-2xl border transition-all duration-300 transform translate-y-0 opacity-100 flex items-center gap-3 backdrop-blur-xl bg-red-950/80 border-red-800 text-red-300";
+        toastDot.className = "w-3 h-3 rounded-full bg-red-500 animate-ping";
+      } else {
+        toast.className = "fixed top-6 right-6 z-50 px-6 py-4 rounded-2xl shadow-2xl border transition-all duration-300 transform translate-y-0 opacity-100 flex items-center gap-3 backdrop-blur-xl bg-emerald-950/80 border-emerald-800 text-emerald-300";
+        toastDot.className = "w-3 h-3 rounded-full bg-emerald-500 animate-ping";
+      }
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0');
+        toast.style.transform = "translateY(-100px)";
+      }, 3000);
+    }
+
+    // --- TAB NAVIGATION SWITCHER ---
+    function switchTab(tabId) {
+      currentTab = tabId;
+      
+      // Hide all panes
+      document.querySelectorAll('.view-pane').forEach(el => el.classList.add('hidden'));
+      
+      // Show targeted pane
+      const targetPane = document.getElementById(`view-${tabId}`);
+      if (targetPane) targetPane.classList.remove('hidden');
+
+      // Update active state class names for sidebar buttons
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.id === `navBtn-${tabId}`) {
+          btn.className = "nav-btn w-full text-left transition-all duration-255 rounded-2xl px-5 py-3.5 flex items-center gap-4 font-semibold text-cyan-400 bg-gradient-to-r from-cyan-500/10 to-transparent border-l-4 border-cyan-400 shadow-md shadow-cyan-500/5";
+        } else {
+          btn.className = "nav-btn w-full text-left transition-all duration-255 rounded-2xl px-5 py-3.5 flex items-center gap-4 font-semibold text-gray-400 hover:text-white hover:bg-gray-800/40";
+        }
+      });
+
+      // Sync mobile selector dropdown
+      document.getElementById('mobileTabSelector').value = tabId;
+
+      // Re-renders or chart redraws
+      if (tabId === 'Dashboard') {
+        renderDashboard();
+      } else if (tabId === 'Students') {
+        renderStudentsRegistry();
+      } else if (tabId === 'Attendance') {
+        renderAttendanceSheet();
+      } else if (tabId === 'Analytics') {
+        updateAnalyticsCharts();
+      }
+    }
+
+    // --- ACADEMIC COMPUTING RULES (Optimized 50-mark scaled system) ---
+    function calculatePredictedScore(student) {
+      // 1. Attendance points (Max 10)
+      let attScore = 0;
+      const att = Number(student.attendance);
+      if (att >= 90) attScore = 10;
+      else if (att >= 85) attScore = 8;
+      else if (att >= 80) attScore = 6;
+      else if (att >= 75) attScore = 4;
+      else attScore = 0;
+
+      // 2. Assignment points (Max 20)
+      const assignScore = Number(student.assignment);
+
+      // 3. Seminar points (Max 10)
+      const seminarScore = Number(student.seminar);
+
+      // 4. Viva points (Max 10)
+      const vivaScore = Number(student.viva);
+
+      const total = Math.round(attScore + assignScore + seminarScore + vivaScore);
+
+      let status = 'Safe';
+      if (att < 75 || total < 25) {
+        status = 'Risk';
+      } else if (att >= 90 && total >= 44) {
+        status = 'Excellent';
+      }
+
+      return {
+        total,
+        status,
+        attScore,
+        assignScore,
+        seminarScore,
+        vivaScore
+      };
+    }
+
+    // --- 1. RENDER DASHBOARD SYSTEM ---
+    function renderDashboard() {
+      // Calculate Stats
+      const totalCount = students.length;
+      const avgAtt = totalCount > 0 
+        ? Math.round(students.reduce((acc, s) => acc + Number(s.attendance), 0) / totalCount) 
+        : 0;
+      
+      let atRiskCount = 0;
+      const enriched = students.map(s => {
+        const pred = calculatePredictedScore(s);
+        if (pred.status === 'Risk') atRiskCount++;
+        return { ...s, total: pred.total, status: pred.status };
+      });
+
+      // Update visual stats cards
+      const statsGrid = document.getElementById('statsGrid');
+      statsGrid.innerHTML = `
+        <div class="glass-card rounded-3xl p-6 shadow-xl border border-slate-800/80 transition-all hover:scale-[1.02] relative overflow-hidden group">
+          <p class="text-slate-400 mb-1 text-sm font-medium">Total Registered</p>
+          <h3 class="text-4xl font-extrabold tracking-tight text-white group-hover:text-cyan-400 transition-colors">${totalCount}</h3>
+          <div class="w-12 h-1 bg-cyan-500 rounded-full mt-4 opacity-50"></div>
+        </div>
+        <div class="glass-card rounded-3xl p-6 shadow-xl border border-slate-800/80 transition-all hover:scale-[1.02] relative overflow-hidden group">
+          <p class="text-slate-400 mb-1 text-sm font-medium">Faculty Strength</p>
+          <h3 class="text-4xl font-extrabold tracking-tight text-white group-hover:text-cyan-400 transition-colors">24</h3>
+          <div class="w-12 h-1 bg-cyan-500 rounded-full mt-4 opacity-50"></div>
+        </div>
+        <div class="glass-card rounded-3xl p-6 shadow-xl border border-slate-800/80 transition-all hover:scale-[1.02] relative overflow-hidden group">
+          <p class="text-slate-400 mb-1 text-sm font-medium">Average Attendance</p>
+          <h3 class="text-4xl font-extrabold tracking-tight text-white group-hover:text-cyan-400 transition-colors">${avgAtt}%</h3>
+          <div class="w-12 h-1 bg-cyan-500 rounded-full mt-4 opacity-50"></div>
+        </div>
+        <div class="glass-card rounded-3xl p-6 shadow-xl border border-slate-800/80 transition-all hover:scale-[1.02] relative overflow-hidden group">
+          <p class="text-slate-400 mb-1 text-sm font-medium">Students at Risk</p>
+          <h3 class="text-4xl font-extrabold tracking-tight text-red-400 group-hover:text-red-300 transition-colors">${atRiskCount}</h3>
+          <div class="w-12 h-1 bg-red-500 rounded-full mt-4 opacity-50"></div>
+        </div>
+      `;
+
+      // Update registry snapshot (top 3 highest performers)
+      const sorted = [...enriched].sort((a,b) => b.total - a.total).slice(0, 3);
+      const tbody = document.getElementById('dashboardTableBody');
+      tbody.innerHTML = '';
+
+      sorted.forEach(s => {
+        let badgeColor = "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+        if (s.status === 'Excellent') badgeColor = "bg-cyan-500/10 text-cyan-400 border border-cyan-500/20";
+        if (s.status === 'Risk') badgeColor = "bg-red-500/10 text-red-400 border border-red-500/20";
+
+        tbody.innerHTML += `
+          <tr class="hover:bg-slate-800/20 transition-all">
+            <td class="py-4 font-semibold text-slate-200">${s.name}</td>
+            <td class="py-4 text-slate-400">${s.semester}</td>
+            <td class="py-4 font-bold ${s.attendance < 75 ? 'text-red-400' : 'text-slate-300'}">${s.attendance}%</td>
+            <td class="py-4 font-extrabold text-cyan-400">${s.total} / 50</td>
+            <td class="py-4">
+              <span class="px-3 py-1 rounded-full text-xs font-bold ${badgeColor}">
+                ${s.status}
+              </span>
+            </td>
+          </tr>
+        `;
+      });
+    }
+
+    // --- QUICK CALC IN DASHBOARD SCREEN ---
+    function quickCalculate() {
+      const att = Number(document.getElementById('q-att').value);
+      const assign = Number(document.getElementById('q-assign').value);
+      const sem = Number(document.getElementById('q-sem').value);
+
+      // Perform calculations (Max 50 scaled)
+      let attScore = 0;
+      if (att >= 90) attScore = 10;
+      else if (att >= 85) attScore = 8;
+      else if (att >= 80) attScore = 6;
+      else if (att >= 75) attScore = 4;
+      else attScore = 0;
+
+      const total = Math.round(attScore + assign + sem + 8); // assume 8 for viva quick
+
+      let status = 'Safe';
+      let badgeClass = 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+
+      if (att < 75 || total < 25) {
+        status = 'Risk';
+        badgeClass = 'bg-red-500/10 text-red-400 border border-red-500/20';
+      } else if (att >= 90 && total >= 44) {
+        status = 'Excellent';
+        badgeClass = 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20';
+      }
+
+      document.getElementById('q-total').innerHTML = `${total} <span class="text-xs text-slate-500 font-normal">/ 50</span>`;
+      const badge = document.getElementById('q-badge');
+      badge.className = `px-3.5 py-1.5 rounded-full text-xs font-extrabold ${badgeClass}`;
+      badge.innerText = status;
+    }
+
+    // --- 2. DAILY ATTENDANCE MARKING PANEL (Highly Optimized) ---
+    function renderAttendanceSheet() {
+      const semester = document.getElementById('att-sem-sel').value;
+      const searchQuery = document.getElementById('attStudentSearch').value.toLowerCase();
+      const listContainer = document.getElementById('attendanceSheetList');
+      listContainer.innerHTML = '';
+
+      const filtered = students.filter(s => s.semester === semester);
+      
+      // Filter list
+      const searched = filtered.filter(s => 
+        s.name.toLowerCase().includes(searchQuery) || 
+        s.id.toLowerCase().includes(searchQuery)
+      );
+
+      // Initialize default records
+      filtered.forEach(student => {
+        if (attendanceSheet[student.id] === undefined) {
+          attendanceSheet[student.id] = true;
+        }
+      });
+
+      // Update counters dynamically
+      const totalCount = filtered.length;
+      const presentCount = filtered.filter(s => attendanceSheet[s.id] !== false).length;
+      const absentCount = totalCount - presentCount;
+
+      document.getElementById('attCount-total').innerText = totalCount;
+      document.getElementById('attCount-present').innerText = presentCount;
+      document.getElementById('attCount-absent').innerText = absentCount;
+
+      if (searched.length === 0) {
+        listContainer.innerHTML = `
+          <div class="col-span-2 p-8 text-center text-slate-500 font-medium">
+            No students registered or found matching search criteria.
+          </div>
+        `;
+        return;
+      }
+
+      // Render 2-Column Responsive Layout
+      searched.forEach(student => {
+        const isPresent = attendanceSheet[student.id];
+
+        listContainer.innerHTML += `
+          <div class="p-3.5 rounded-2xl border transition-all flex items-center justify-between group ${
+            isPresent 
+              ? 'bg-cyan-950/5 border-slate-800 hover:border-cyan-500/20' 
+              : 'bg-red-950/5 border-slate-800 hover:border-red-500/20'
+          }">
+            <div class="min-w-0 pr-2">
+              <p class="font-bold text-slate-200 text-sm truncate group-hover:text-white transition-colors">${student.name}</p>
+              <span class="text-[10px] text-slate-500 font-semibold truncate mt-0.5">
+                ${student.id} | <span class="${student.attendance < 75 ? 'text-red-400' : 'text-slate-400'}">${student.attendance}%</span>
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onclick="toggleSingleAttendance('${student.id}')"
+              id="toggle-btn-${student.id}"
+              class="h-9 px-4 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md active:scale-95 ${
+                isPresent
+                  ? 'bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 shadow-cyan-500/5 hover:bg-cyan-500/20'
+                  : 'bg-red-500/10 border border-red-500/30 text-red-400 shadow-red-500/5 hover:bg-red-500/20'
+              }"
+            >
+              <span class="text-[10px]">${isPresent ? '🟢' : '🔴'}</span>
+              <span>${isPresent ? 'Present' : 'Absent'}</span>
+            </button>
+          </div>
+        `;
+      });
+    }
+
+    function toggleSingleAttendance(studentId) {
+      attendanceSheet[studentId] = !attendanceSheet[studentId];
+      renderAttendanceSheet();
+    }
+
+    function toggleAllAttendance(state) {
+      const semester = document.getElementById('att-sem-sel').value;
+      students.filter(s => s.semester === semester).forEach(student => {
+        attendanceSheet[student.id] = state;
+      });
+      renderAttendanceSheet();
+    }
+
+    function saveAttendance() {
+      const semester = document.getElementById('att-sem-sel').value;
+      const subject = document.getElementById('att-subject-sel').value;
+      const date = document.getElementById('att-date-input').value;
+      const filtered = students.filter(s => s.semester === semester);
+
+      if (filtered.length === 0) {
+        showToast('No students registered to save!', 'error');
+        return;
+      }
+
+      // Format roll-call mapping
+      const records = {};
+      filtered.forEach(student => {
+        records[student.id] = (attendanceSheet[student.id] !== false) ? 'Present' : 'Absent';
+      });
+
+      if (isDatabaseOnline) {
+        fetch('api.php?action=save_attendance', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            lecture_date: date,
+            subject: subject,
+            semester: semester,
+            records: records
+          })
+        })
+        .then(res => res.json())
+        .then(data => {
+          if (data && data.success) {
+            showToast(`Daily roll call for ${subject} saved in MySQL database!`);
+            attendanceSheet = {};
+            syncWithBackend().then(() => {
+              switchTab('Dashboard');
+            });
+          } else {
+            throw new Error(data.error || 'Server error');
+          }
+        })
+        .catch(err => {
+          console.error('[Sync Engine] Attendance save failed:', err);
+          showToast('Failed to save to database. Running local save.', 'error');
+          localSaveAttendance(semester, subject);
+        });
+      } else {
+        localSaveAttendance(semester, subject);
+      }
+    }
+
+    function localSaveAttendance(semester, subject) {
+      students = students.map(student => {
+        if (student.semester === semester) {
+          const isPresent = (attendanceSheet[student.id] !== false);
+          const cur = Number(student.attendance);
+          let updated = cur;
+          if (isPresent) {
+            updated = Math.min(100, Math.round(((cur * 30) + 100) / 31));
+          } else {
+            updated = Math.max(0, Math.round((cur * 30) / 31));
+          }
+          return { ...student, attendance: updated };
+        }
+        return student;
+      });
+
+      storage.setItem('bca_smart_students', JSON.stringify(students));
+      showToast(`Daily roll call for ${subject} saved locally (Offline Mode).`);
+      attendanceSheet = {};
+      switchTab('Dashboard');
+    }
+
+    // --- 3. STUDENTS DIRECTORY SYSTEM ---
+    function renderStudentsRegistry() {
+      const search = document.getElementById('studentSearch').value.toLowerCase();
+      const sem = document.getElementById('semFilter').value;
+      const stat = document.getElementById('statusFilter').value;
+      
+      const tbody = document.getElementById('studentsTableBody');
+      tbody.innerHTML = '';
+
+      const filtered = students
+        .map(s => {
+          const pred = calculatePredictedScore(s);
+          return { ...s, total: pred.total, status: pred.status };
+        })
+        .filter(s => {
+          const matchSearch = s.name.toLowerCase().includes(search) || s.id.toLowerCase().includes(search);
+          const matchSem = sem === 'All' || s.semester === sem;
+          const matchStatus = stat === 'All' || s.status === stat;
+          return matchSearch && matchSem && matchStatus;
+        });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colSpan="7" class="p-12 text-center text-slate-500 font-medium">
+              No matching records found in database registry.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      filtered.forEach(s => {
+        let badgeColor = "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+        if (s.status === 'Excellent') badgeColor = "bg-cyan-500/10 text-cyan-400 border border-cyan-500/20";
+        if (s.status === 'Risk') badgeColor = "bg-red-500/10 text-red-400 border border-red-500/20";
+
+        tbody.innerHTML += `
+          <tr class="hover:bg-slate-800/15 transition-colors">
+            <td class="p-4 font-mono font-bold text-xs text-slate-400">${s.id}</td>
+            <td class="p-4 font-bold text-white">${s.name}</td>
+            <td class="p-4 text-slate-300">${s.semester}</td>
+            <td class="p-4 font-bold ${s.attendance < 75 ? 'text-red-400' : 'text-emerald-400'}">${s.attendance}%</td>
+            <td class="p-4 text-cyan-400 font-extrabold">${s.total} / 50</td>
+            <td class="p-4">
+              <span class="px-3 py-1 rounded-full text-xs font-bold ${badgeColor}">
+                ${s.status}
+              </span>
+            </td>
+            <td class="p-4">
+              <div class="flex gap-2 justify-center">
+                <button onclick="openEditStudentModal('${s.id}')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-lg transition-all border border-slate-700 active:scale-[0.96]">
+                  ✏️ Edit
+                </button>
+                ${currentUser && currentUser.role === 'admin' ? `
+                <button onclick="deleteStudent('${s.id}')" class="px-3 py-1.5 bg-red-950/30 hover:bg-red-950/80 border border-red-900/40 text-red-400 text-xs font-bold rounded-lg transition-all active:scale-[0.96]">
+                  🗑️ Remove
+                </button>
+                ` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      });
+    }
+
+    // --- STUDENT ADD ACTIONS ---
+    function openAddStudentModal() {
+      document.getElementById('modalAddStudent').classList.remove('hidden');
+    }
+    function closeAddStudentModal() {
+      document.getElementById('modalAddStudent').classList.add('hidden');
+      document.getElementById('addStudentForm').reset();
+    }
+    function saveNewStudent(e) {
+      e.preventDefault();
+      
+      const newId = document.getElementById('add-id').value.trim();
+      const name = document.getElementById('add-name').value.trim();
+
+      if (students.some(s => s.id === newId)) {
+        showToast('Roll ID already registered in database!', 'error');
+        return;
+      }
+
+      const st = {
+        id: newId,
+        name: name,
+        semester: document.getElementById('add-semester').value,
+        attendance: Number(document.getElementById('add-attendance').value),
+        assignment: Number(document.getElementById('add-assign').value),
+        seminar: Number(document.getElementById('add-seminar').value),
+        viva: Number(document.getElementById('add-viva').value)
+      };
+
+      if (isDatabaseOnline) {
+        fetch('api.php?action=save_student', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(st)
+        })
+        .then(res => res.json())
+        .then(data => {
+          if (data && data.success) {
+            showToast('Registered new student successfully in MySQL!');
+            closeAddStudentModal();
+            syncWithBackend().then(() => {
+              renderStudentsRegistry();
+              renderDashboard();
+            });
+          } else {
+            throw new Error(data.error || 'Server error');
+          }
+        })
+        .catch(err => {
+          console.error('[Sync Engine] Student save failed:', err);
+          showToast('Failed to save to database. Running local save.', 'error');
+          localSaveNewStudent(st);
+        });
+      } else {
+        localSaveNewStudent(st);
+      }
+    }
+
+    function localSaveNewStudent(st) {
+      students.push(st);
+      storage.setItem('bca_smart_students', JSON.stringify(students));
+      showToast('Registered new student locally (Offline Mode).');
+      closeAddStudentModal();
+      renderStudentsRegistry();
+      renderDashboard();
+    }
+
+    // --- STUDENT EDIT ACTIONS ---
+    function openEditStudentModal(id) {
+      const st = students.find(s => s.id === id);
+      if (!st) return;
+
+      document.getElementById('edit-id').value = st.id;
+      document.getElementById('edit-id-display').value = st.id;
+      document.getElementById('editStudentLabel').innerText = st.name;
+      document.getElementById('edit-name').value = st.name;
+      document.getElementById('edit-semester').value = st.semester;
+      document.getElementById('edit-attendance').value = st.attendance;
+      document.getElementById('edit-assign').value = st.assignment;
+      document.getElementById('edit-seminar').value = st.seminar;
+      document.getElementById('edit-viva').value = st.viva;
+
+      document.getElementById('modalEditStudent').classList.remove('hidden');
+    }
+
+    function closeEditStudentModal() {
+      document.getElementById('modalEditStudent').classList.add('hidden');
+    }
+
+    function saveEditStudent(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-id').value;
+
+      const updatedStudent = {
+        id: id,
+        name: document.getElementById('edit-name').value.trim(),
+        semester: document.getElementById('edit-semester').value,
+        attendance: Number(document.getElementById('edit-attendance').value),
+        assignment: Number(document.getElementById('edit-assign').value),
+        seminar: Number(document.getElementById('edit-seminar').value),
+        viva: Number(document.getElementById('edit-viva').value)
+      };
+
+      if (isDatabaseOnline) {
+        fetch('api.php?action=save_student', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatedStudent)
+        })
+        .then(res => res.json())
+        .then(data => {
+          if (data && data.success) {
+            showToast('Student database profile committed in MySQL!');
+            closeEditStudentModal();
+            syncWithBackend().then(() => {
+              renderStudentsRegistry();
+              renderDashboard();
+            });
+          } else {
+            throw new Error(data.error || 'Server error');
+          }
+        })
+        .catch(err => {
+          console.error('[Sync Engine] Student edit failed:', err);
+          showToast('Failed to save to database. Running local save.', 'error');
+          localSaveEditStudent(updatedStudent);
+        });
+      } else {
+        localSaveEditStudent(updatedStudent);
+      }
+    }
+
+    function localSaveEditStudent(updatedStudent) {
+      students = students.map(s => s.id === updatedStudent.id ? updatedStudent : s);
+      storage.setItem('bca_smart_students', JSON.stringify(students));
+      showToast('Student database profile committed locally (Offline Mode).');
+      closeEditStudentModal();
+      renderStudentsRegistry();
+      renderDashboard();
+    }
+
+    // --- STUDENT DELETE ACTIONS ---
+    function deleteStudent(id) {
+      if (confirm('Confirm permanent deletion of this student record from system database?')) {
+        if (isDatabaseOnline) {
+          fetch('api.php?action=delete_student', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: id })
+          })
+          .then(res => res.json())
+          .then(data => {
+            if (data && data.success) {
+              showToast('Record erased from MySQL system data.', 'error');
+              syncWithBackend().then(() => {
+                renderStudentsRegistry();
+                renderDashboard();
+              });
+            } else {
+              throw new Error(data.error || 'Server error');
+            }
+          })
+          .catch(err => {
+            console.error('[Sync Engine] Student deletion failed:', err);
+            showToast('Failed to delete on database. Removing locally.', 'error');
+            localDeleteStudent(id);
+          });
+        } else {
+          localDeleteStudent(id);
+        }
+      }
+    }
+
+    function localDeleteStudent(id) {
+      students = students.filter(s => s.id !== id);
+      storage.setItem('bca_smart_students', JSON.stringify(students));
+      showToast('Record erased from local system cache.', 'error');
+      renderStudentsRegistry();
+      renderDashboard();
+    }
+
+    // --- 4. DEDICATED PREDICTOR CALCULATIONS (Optimized Scaled Formula) ---
+    function runPredictor() {
+      const att = Number(document.getElementById('input-att').value);
+      const assign = Number(document.getElementById('input-assign').value);
+      const sem = Number(document.getElementById('input-sem').value);
+      const viva = Number(document.getElementById('input-viva').value);
+
+      // Label sync
+      document.getElementById('label-att').innerText = `${att}%`;
+      document.getElementById('label-assign').innerText = `${assign} / 20`;
+      document.getElementById('label-sem').innerText = `${sem} / 10`;
+      document.getElementById('label-viva').innerText = `${viva} / 10`;
+
+      // 1. Attendance Score (Max 10)
+      let attScore = 0;
+      if (att >= 90) attScore = 10;
+      else if (att >= 85) attScore = 8;
+      else if (att >= 80) attScore = 6;
+      else if (att >= 75) attScore = 4;
+      else attScore = 0;
+
+      // Calculate Total
+      const total = Math.round(attScore + assign + sem + viva);
+
+      // Badges & advice
+      let status = 'Safe';
+      let advice = 'Maintain consistent attendance levels above 80% to retain core points.';
+      let badgeClass = 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+
+      if (att < 75) {
+        status = 'Risk (Attendance Default)';
+        advice = 'CRITICAL ALERT: Attendance is below 75% university eligibility limits! Immediate class presence required to avoid condonation.';
+        badgeClass = 'bg-red-500/10 text-red-400 border border-red-500/20';
+      } else if (total < 25) {
+        status = 'Risk (Fail projection)';
+        advice = 'Total internal score is projected below standard 25/50 mark. Target immediate score improvements in class assignments.';
+        badgeClass = 'bg-red-500/10 text-red-400 border border-red-500/20';
+      } else if (total >= 44) {
+        status = 'Excellent Achiever';
+        advice = 'Superb performance tracking! You are projected to secure a top grade. Continue maintaining your excellent academic pace.';
+        badgeClass = 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20';
+      }
+
+      // Populate Display
+      document.getElementById('p-total').innerText = total;
+      
+      const badge = document.getElementById('p-badge');
+      badge.className = `px-3.5 py-1.5 rounded-full text-xs font-extrabold ${badgeClass}`;
+      badge.innerText = `Projected Status: ${status}`;
+
+      document.getElementById('p-suggestion').innerText = advice;
+
+      // Formula breakdown items
+      document.getElementById('brk-att').innerText = attScore.toFixed(1);
+      document.getElementById('brk-assign').innerText = assign.toFixed(1);
+      document.getElementById('brk-sem').innerText = sem.toFixed(1);
+      document.getElementById('brk-viva').innerText = viva.toFixed(1);
+    }
+
+    // --- 5. ANALYTICS CHARTS SYSTEM (Chart.js integration) ---
+    function initAnalyticsCharts() {
+      try {
+        if (typeof Chart === 'undefined') {
+          console.warn('[PWA Graphics] Chart.js is not loaded. Skipping chart generation.');
+          return;
+        }
+
+        // 1. ELIGIBILITY CHART
+        const ctxEl = document.getElementById('chartEligibility').getContext('2d');
+        chartEligibilityObj = new Chart(ctxEl, {
+          type: 'doughnut',
+          data: {
+            labels: ['Eligible (>=75%)', 'Ineligible (<75%)'],
+            datasets: [{
+              data: [0, 0],
+              backgroundColor: ['#06b6d4', '#ef4444'],
+              borderColor: '#0f172a',
+              borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false }
+            },
+            cutout: '75%'
+          }
+        });
+
+        // 2. GRADE SPREAD CHART
+        const ctxGr = document.getElementById('chartGrades').getContext('2d');
+        chartGradesObj = new Chart(ctxGr, {
+          type: 'bar',
+          data: {
+            labels: ['Excellent (>=44)', 'Safe (25-43)', 'Risk (<25)'],
+            datasets: [{
+              label: 'Students Count',
+              data: [0, 0, 0],
+              backgroundColor: ['#06b6d4', '#10b981', '#ef4444'],
+              borderRadius: 12,
+              borderWidth: 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: { color: '#94a3b8', font: { weight: 'bold', size: 10 } }
+              },
+              y: {
+                grid: { color: '#1e293b' },
+                ticks: { color: '#94a3b8', font: { size: 10 }, precision: 0 }
+              }
+            }
+          }
+        });
+      } catch (e) {
+        console.error('[PWA Graphics] Failed to initialize analytics charts:', e);
+      }
+    }
+
+    function updateAnalyticsCharts() {
+      try {
+        if (!chartEligibilityObj || !chartGradesObj) return;
+
+        const total = students.length;
+        const eligible = students.filter(s => s.attendance >= 75).length;
+        const ineligible = total - eligible;
+
+        // Update Doughnut data
+        chartEligibilityObj.data.datasets[0].data = [eligible, ineligible];
+        chartEligibilityObj.update();
+
+        document.getElementById('eligibilitySummary').innerText = `${eligible} out of ${total} students meet the required 75% attendance criteria.`;
+
+        // Calculate Grades count
+        let excellentCount = 0;
+        let safeCount = 0;
+        let riskCount = 0;
+
+        students.forEach(s => {
+          const pred = calculatePredictedScore(s);
+          if (pred.status === 'Excellent') excellentCount++;
+          else if (pred.status === 'Safe') safeCount++;
+          else riskCount++;
+        });
+
+        // Update Bar data
+        chartGradesObj.data.datasets[0].data = [excellentCount, safeCount, riskCount];
+        chartGradesObj.update();
+      } catch (e) {
+        console.error('[PWA Graphics] Failed to update analytics charts:', e);
+      }
+    }
+
+    // --- PWA SERVICE WORKER REGISTRATION ---
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then((registration) => {
+            console.log('[PWA] Service Worker registered scope:', registration.scope);
+          })
+          .catch((error) => {
+            console.error('[PWA] Service Worker registration failed:', error);
+          });
+      });
+    }
+
+    // --- PWA INSTALLATION TRIGGER HANDLER ---
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      const installCard = document.getElementById('pwaInstallCard');
+      if (installCard) installCard.classList.remove('hidden');
+    });
+
+    function triggerPwaInstall() {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      
+      deferredPrompt.userChoice.then((choiceResult) => {
+        if (choiceResult.outcome === 'accepted') {
+          console.log('[PWA] Application installation accepted');
+          showToast('App installed successfully! Welcome to your native standalone dashboard.');
+        } else {
+          console.log('[PWA] Application installation dismissed');
+        }
+        deferredPrompt = null;
+        const installCard = document.getElementById('pwaInstallCard');
+        if (installCard) installCard.classList.add('hidden');
+      });
+    }
+  </script>
+</body>
+</html>
